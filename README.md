@@ -18,13 +18,13 @@ Die App ist eine reine statische PWA (kein Backend, keine Datenbank, kein Konto,
 Auf dem **Proxmox-VE-Host als root** (Proxmox-Shell oder `sudo -i`):
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoic-Proxmox/main/install/dailystoic.sh)"
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)"
 ```
 
 Mit Optionen (direkt hinter dem schließenden Anführungszeichen oder mit `--`):
 
 ```bash
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoic-Proxmox/main/install/dailystoic.sh)" -- --non-interactive --id 150
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)" -- --non-interactive --id 150
 ```
 
 **Was das Script tut:** prüft Storage/Template → legt einen unprivilegierten Debian-13-LXC (Fallback Debian 12, Hostname `daily-stoic`) an → installiert `nginx`, `curl`, `ca-certificates`, `tar` → lädt das `site/`-Verzeichnis dieses Repos (Deutsch + Englisch, Fonts, Icons, PWA) nach `/opt/daily-stoic/site` → schreibt die nginx-Konfiguration (Port 8785, Sicherheits-Header, Manifest-Content-Type) → startet nginx → verifiziert Dienst, Startseite und alle PWA-Assets per HTTP.
@@ -68,13 +68,13 @@ Umgebungsvariablen: `CTID CPU CORES RAM MEMORY SWAP DISK ROOTFS STORAGE BRIDGE S
 
 ```bash
 # Update (lädt site/ neu, tauscht atomar aus, schreibt nginx-Config neu, restart)
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoic-Proxmox/main/install/dailystoic.sh)" -- --update --id 150
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)" -- --update --id 150
 
 # Status (CT, IP, nginx, HTTP, Site-Version)
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoic-Proxmox/main/install/dailystoic.sh)" -- --status --id 150
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)" -- --status --id 150
 
 # Deinstallieren (stoppt und löscht den Container)
-bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoic-Proxmox/main/install/dailystoic.sh)" -- --uninstall --id 150 --yes
+bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)" -- --uninstall --id 150 --yes
 ```
 
 Ohne `--id` findet `--update`/`--status`/`--uninstall` den Container über den Hostnamen `daily-stoic`. Ein erneuter Installations-Lauf auf den eigenen Container startet automatisch das Update.

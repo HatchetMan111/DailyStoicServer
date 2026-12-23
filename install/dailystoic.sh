@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  🏛️  Daily Stoic – Proxmox VE One-Liner Installer (Community-Scripts-Stil)
-#  Repo:   https://github.com/HatchetMan111/DailyStoic-Proxmox
+#  Repo:   https://github.com/HatchetMan111/DailyStoicServer
 #  App:    https://github.com/ddiazag1/daily-stoic (366-Tage-Stoa-Lesebuch, PWA)
 #
 #  Erstellt einen unprivilegierten LXC-Container (Debian 13, Fallback 12) und
@@ -17,7 +17,7 @@
 #  diesem Repo; Updates tauschen es atomar aus.
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoic-Proxmox/main/install/dailystoic.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)"
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen oder mit --):
 #    ... " --id 150 --port 8785 --memory 512
@@ -39,7 +39,7 @@ CONF_FILE="/etc/daily-stoic.conf"
 SERVICE_NAME="nginx"
 HEALTH_PATH="/"
 REPO_OWNER="HatchetMan111"
-REPO_NAME="DailyStoic-Proxmox"
+REPO_NAME="DailyStoicServer"
 REPO_REF="main"
 TARBALL_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}/archive/refs/heads/${REPO_REF}.tar.gz"
 RAW_URL="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/install/dailystoic.sh"

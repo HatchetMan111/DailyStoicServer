@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  🏛️  DailyStoic-Proxmox – Mock-Harness
+#  🏛️  DailyStoicServer – Mock-Harness
 #  Testet install/dailystoic.sh gegen eine gemockte Proxmox- und
 #  Container-Umgebung (unshare -rm, Fake-Binaries für Host + CT).
 #  Usage: bash harness/run.sh [-v]   (Exit 0 = alle Cases grün)
@@ -125,10 +125,10 @@ ln -sf "$MK/mock-chown"      "$INNERBIN/chown"
 
 # ── Fixture-Archiv aus dem echten site/ bauen ───────────────────────────────
 build_fixture() {
-    rm -rf "$MK/tar/DailyStoic-Proxmox-main"
-    mkdir -p "$MK/tar/DailyStoic-Proxmox-main"
-    cp -a "$ROOT/site" "$MK/tar/DailyStoic-Proxmox-main/site"
-    "$REAL_TAR" --owner=0 --group=0 --numeric-owner -czf "$MK/fixture-repo.tar.gz" -C "$MK/tar" DailyStoic-Proxmox-main
+    rm -rf "$MK/tar/DailyStoicServer-main"
+    mkdir -p "$MK/tar/DailyStoicServer-main"
+    cp -a "$ROOT/site" "$MK/tar/DailyStoicServer-main/site"
+    "$REAL_TAR" --owner=0 --group=0 --numeric-owner -czf "$MK/fixture-repo.tar.gz" -C "$MK/tar" DailyStoicServer-main
 }
 REAL_TAR=$(realbin tar)
 build_fixture
@@ -357,7 +357,7 @@ emit() { # code bodyfile|-
 }
 
 case "$url" in
-    https://github.com/HatchetMan111/DailyStoic-Proxmox/archive/refs/heads/main.tar.gz)
+    https://github.com/HatchetMan111/DailyStoicServer/archive/refs/heads/main.tar.gz)
         if [[ -f "$HS/tarball_fail" ]]; then emit 000 -; exit 22; fi
         if [[ -n "$outfile" && "$outfile" != "/dev/null" ]]; then cp "$MK/fixture-repo.tar.gz" "$outfile"; fi
         emit 200 -
@@ -560,7 +560,7 @@ INSTALL_ARGS=(--non-interactive --id 150)
 # shellcheck disable=SC2034
 {
 echo "════════════════════════════════════════════════════════════"
-echo " 🏛️  DailyStoic-Proxmox Harness – $(date +%H:%M:%S)"
+echo " 🏛️  DailyStoicServer Harness – $(date +%H:%M:%S)"
 echo "════════════════════════════════════════════════════════════"
 
 # ════════════════ A. Argumente & Validierung ════════════════
