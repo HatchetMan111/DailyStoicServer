@@ -151,9 +151,16 @@ LICENSE                        MIT (Installer + deutsche Übersetzung)
 - `BASE_URL=http://localhost:8785 python3 harness/ui_check.py` → **416 Prüfungen, 0 Probleme**: Mobile 320–430 px + Tablet 768 + Desktop 1024–1920 px ohne horizontales Scrollen/Überläufer, Inputs ≥16 px, Touch-Ziele ≥40 px, alle Ansichten inkl. 29.02. und 31.12.; DE-Standard + EN-Umschalter; Merken/Notiz/Persistenz/Export; PWA-Manifest/Icons/Service Worker; Offline-Reload, Offline-Tagesansicht, Offline-Merken, Offline-Sprachwechsel
 - Screenshots angesehen (320, 390, 768, 1440 px); `docs/preview.png` + `docs/preview-mobile.png` sind echte UI-Aufnahmen der deutschen Ausgabe
 
-**Live auf Proxmox VE (wird nach dem ersten Lauf ergänzt):**
+**Live auf Proxmox VE getestet (2026-12-23, ProxSmartHome 10.120.1.11, PVE 9.1.1, Kernel 6.17.2-2-pve):**
 
-- Host / PVE-Version:
-- Install über veröffentlichten One-Liner: Exit-Code, CT-ID, IP, Port
-- `systemctl is-active nginx`, HTTP-Checks, Reboot-Test, `--update`-Test
-- UI-/PWA-/Offline-Check gegen die Live-Instanz inkl. HTTPS-Hinweis
+- Install über den **veröffentlichten One-Liner** (`raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh`, SHA-256 geprüft) mit `--non-interactive` → **Exit 0**, Installer-Stand `43c8ff3`, Site-Version `9c23cb5f6b`
+- CT **119** `daily-stoic` @ **`http://10.120.1.178:8785/`**, unprivileged, `onboot: 1`, `features: nesting=1,keyctl=1`, Storage `local` (Thin-Pool `local-lvm` wegen 25 %-Reserve korrekt übersprungen), 1 vCPU / 512 MB RAM / 512 MB Swap / 4 GB Disk
+- `systemctl is-active nginx` = `active`; nginx lauscht auf `0.0.0.0:8785` + `[::]:8785`, Debian-Default-Site entfernt
+- HTTP-Checks: `/` 200, `data/entries.de.json` 200, `data/entries.en.json` 200, `manifest.webmanifest` 200 (`Content-Type: application/manifest+json`), `sw.js` 200; CSP/X-Frame-Options/Referrer-Policy/Cache-Control gesetzt
+- **Reboot-Test:** `pct reboot 119` → Service wieder `active`, `onboot: 1`, IP unverändert `10.120.1.178`, HTTP 200
+- **Update-Test:** derselbe One-Liner mit `--update --id 119` → Exit 0, Site atomar neu geladen, `nginx -t` ok + Restart, Version `9c23cb5f6b`, alle Assets 200
+- **Status-Test:** `--status --id 119` und `--status` ohne ID (Hostname-Suche) → Exit 0, CT/IP/Service/HTTP/Version korrekt
+- **UI-Check direkt** gegen `http://10.120.1.178:8785`: 409 Prüfungen, 0 Probleme (Mobile 320–430 px, Tablet 768, Desktop 1024–1920 px, DE-Standard + EN-Umschalter, Merken/Notiz/Export, Manifest/Icons; SW/Offline dort erwartungsgemäß übersprungen, da LAN-HTTP kein Secure Context)
+- **UI/PWA/Offline-Check per SSH-Tunnel** (`http://localhost:18785`): **416 Prüfungen, 0 Probleme** – Service Worker aktiv, Precache beider Sprachdateien, Offline-Reload, Offline-Tagesansicht (04.07.), Merken offline, Sprachwechsel DE↔EN offline
+- **Vorschaubilder** `docs/preview.png` (1440×900) und `docs/preview-mobile.png` (390×844, 3×) sind Live-Aufnahmen dieser Instanz
+- CT 119 bleibt als Live-Instanz laufen; Hinweis für Nutzer: PWA-Install/Offline auf dem Handy braucht HTTPS (Reverse-Proxy) oder localhost
