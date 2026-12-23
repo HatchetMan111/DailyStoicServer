@@ -1,0 +1,19 @@
+{
+  "name": "Daily Stoic – Tägliche Stoa",
+  "short_name": "Stoic",
+  "description": "Für jeden Tag des Jahres eine stoische Lesung von Marc Aurel, Epiktet und Seneca – deutsch und offline.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e6e6e1",
+  "theme_color": "#e6e6e1",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
