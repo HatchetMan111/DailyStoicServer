@@ -189,7 +189,7 @@ content/en/MM.json             englische Monatsquellen (Upstream)
 content/de/MM.json             deutsche Übersetzungen (Quelle der Wahrheit)
 content/de/README.md           Übersetzungsleitfaden
 tools/build_site.py            validiert content/de, baut data/entries.{de,en}.json, stemplet sw.js
-harness/run.sh                 Mock-Harness (42 Cases, 227 Assertions)
+harness/run.sh                 Mock-Harness (43 Cases, 236 Assertions)
 harness/ui_check.py            Playwright-Check (Desktop/Mobile/PWA/Offline/Retry, 421 Prüfungen)
 docs/preview.png               Vorschaubild Desktop 1440×900
 docs/preview-mobile.png        Vorschaubild Mobil 390×844
@@ -203,10 +203,22 @@ THIRD_PARTY_NOTICES.md         Drittkomponenten und ihre Lizenzen
 **Lokal (2027-01-01):**
 - `bash -n install/dailystoic.sh` und `shellcheck -S warning install/dailystoic.sh` → sauber
 - `python3 tools/build_site.py` → 366 Einträge, 12 Monate, alle Felder geprüft, Version in `sw.js` gestempelt
-- `bash harness/run.sh` → **42 Cases, 227 Assertions, 0 Fehler** (Argumente/Validierung, Storage-Parsing KiB/Bytes/Reserve, Template-Arch-Filter + Debian-12-Fallback + Download, CT-ID-Kollision mit VM, One-Liner-Formen, idempotentes Update, `--force` inkl. Schutz fremder CTs und `--yes`-Pflicht, `/health`, Passwort-Log-Redaktion, Fehlerkette, Status, Uninstall)
+- `bash harness/run.sh` → **43 Cases, 236 Assertions, 0 Fehler** (Argumente/Validierung, Storage-Parsing KiB/Bytes/Reserve, Template-Arch-Filter + Debian-12-Fallback + Download, CT-ID-Kollision mit VM, One-Liner-Formen, idempotentes Update, `--force` inkl. Schutz fremder CTs und `--yes`-Pflicht, Hostname-Guard bei `--update/--status/--uninstall --id`, `/health`, Passwort-Log-Redaktion, Fehlerkette, Status, Uninstall)
 - `BASE_URL=http://localhost:8785 python3 harness/ui_check.py` → **421 Prüfungen, 0 Probleme**: Mobile 320–430 px + Tablet 768 + Desktop 1024–1920 px ohne horizontales Scrollen/Überläufer, Inputs ≥16 px, Touch-Ziele ≥40 px, alle Ansichten inkl. 29.02. und 31.12.; DE-Standard + EN-Umschalter; Merken/Notiz/Persistenz/Export; Empty-State-Aktion; Fehlerzustand mit Retry; PWA-Manifest/Icons/Service Worker; Offline-Banner, Offline-Reload, Offline-Tagesansicht, Offline-Merken, Offline-Sprachwechsel
 - Screenshots angesehen (320, 390, 768, 1440 px); `docs/preview.png` + `docs/preview-mobile.png` sind echte UI-Aufnahmen der deutschen Ausgabe
 
-**Live auf Proxmox VE (wird nach dem Lauf mit dem neuen Stand ergänzt):**
+**Live auf Proxmox VE getestet (2027-01-01, ProxSmartHome 10.120.1.11, PVE 9.1.1, Kernel 6.17.2-2-pve):**
 
-- Install über den veröffentlichten One-Liner, CT-ID/IP/Port, `/health`, Reboot, Update, Status, UI/PWA/Offline, Vorschaubilder
+- Install über den **veröffentlichten One-Liner** (`raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh`, SHA-256 geprüft) mit `--non-interactive` → **Exit 0**, Installer-Stand `cc77e7e`, Site-Version `d5dba5c13f`. Hinweis: Der frühere CT 119 gehört inzwischen zu einem anderen Projekt; der Live-Test lief auf einem frisch angelegten CT **122**.
+- CT **122** `daily-stoic` @ **`http://10.120.1.212:8785/`**, unprivileged, `onboot: 1`, `features: nesting=1,keyctl=1`, Storage `local` (Thin-Pool `local-lvm` mit 19,5 GB frei verletzt die 25 %-Reserve und wurde korrekt übersprungen), 1 vCPU / 1024 MB RAM / 512 MB Swap / 4 GB Disk
+- `systemctl is-active nginx` = `active`; `/health` = `200 ok` (`text/plain`), `/` = 200, `i18n.js`, `entries.de.json`, `entries.en.json`, `manifest.webmanifest` (`application/manifest+json`), `sw.js` = 200; Debian-Default-Site entfernt
+- **Passwort-Log:** Root-PW erscheint einmal in der Terminalausgabe; im Installer-Log steht nur „(nicht protokolliert – nur Terminalausgabe)“ (per `grep` geprüft)
+- **Reboot-Test:** `pct reboot 122` → Service wieder `active`, `onboot: 1`, IP unverändert, HTTP 200, `/health` ok
+- **Update-Test:** derselbe One-Liner mit `--update --id 122` → Exit 0, Site atomar neu geladen, `nginx -t` ok + Restart, `Healthcheck` + `/` + alle Assets 200, Version `d5dba5c13f`
+- **Status-Test:** `--status --id 122` und `--status` ohne ID (Hostname-Suche) → Exit 0, inkl. `Health : 200`
+- **Hostname-Guard live:** `--status --id 119` auf den fremden Container `openworkspace` → Exit 1 mit Meldung „gehört zu 'openworkspace', nicht zu Daily Stoic. Nichts geändert.“
+- **`--force` live:** `--force --yes --id 122 --non-interactive` → löscht den eigenen CT, legt ihn frisch an (neue IP `10.120.1.212`), Exit 0, `/health` 200, Site-Version und Assets grün
+- **UI-Check direkt** gegen `http://10.120.1.212:8785`: **412 Prüfungen, 0 Probleme** (Mobile 320–430 px, Tablet 768, Desktop 1024–1920 px, DE/EN, Fehlerzustand/Retry, Empty-State; SW/Offline dort erwartungsgemäß übersprungen, da LAN-HTTP kein Secure Context)
+- **UI/PWA/Offline-Check per SSH-Tunnel** (`http://localhost:18787`): **421 Prüfungen, 0 Probleme** – Service Worker aktiv, Precache beider Sprachen inkl. `i18n.js`, Offline-Banner sichtbar/verschwindet wieder, Offline-Reload, Offline-Tagesansicht (04.07.), Merken offline, Sprachwechsel DE↔EN offline
+- **Vorschaubilder** `docs/preview.png` (1440×900) und `docs/preview-mobile.png` (390×844, 3×) sind Live-Aufnahmen der Instanz
+- CT 122 bleibt als Live-Instanz laufen. Für PWA-Install/Offline auf dem Handy ist HTTPS (Reverse-Proxy) oder localhost nötig; über LAN-HTTP ist die App vollständig nutzbar.
