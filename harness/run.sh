@@ -877,6 +877,20 @@ ec=$(run_installer --update --id 150 --port 8899); assert_exit 0 "$ec"
 assert_fcontains "$NGINX_MOCK" "listen 8899;"
 assert_fcontains "$CONF_MOCK" "PORT=8899"
 
+t "--update/--status/--uninstall mit fremdem CT unter --id → Abbruch ohne Änderung"
+reset_state
+echo "150 running openworkspace" >> "$HS/ct_list"
+echo "running" > "$HS/ct_150.status"; echo "openworkspace" > "$HS/ct_150.hostname"
+ec=$(run_installer --update --id 150); assert_nonzero "$ec"
+assert_out "gehört zu 'openworkspace', nicht zu Daily Stoic"
+assert_no_calls "pct exec 150"
+ec=$(run_installer --status --id 150); assert_nonzero "$ec"
+assert_out "gehört zu 'openworkspace'"
+ec=$(run_installer --uninstall --id 150 --yes); assert_nonzero "$ec"
+assert_out "gehört zu 'openworkspace'"
+assert_no_calls "pct destroy"
+assert_no_calls "restart nginx"
+
 t "--update: kein Container vorhanden → klare Fehlermeldung"
 reset_state
 ec=$(run_installer --update); assert_nonzero "$ec"

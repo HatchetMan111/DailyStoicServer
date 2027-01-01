@@ -820,6 +820,12 @@ resolve_existing_ct() {
     msg_err "Container ${CT_ID} existiert nicht."
     exit 1
   fi
+  local host
+  host=$(ct_hostname "$CT_ID")
+  if [[ "$host" != "$CT_HOSTNAME" ]]; then
+    msg_err "Container ${CT_ID} gehört zu '${host}', nicht zu ${APP_DISPLAY} (Hostname '${CT_HOSTNAME}'). Nichts geändert."
+    exit 1
+  fi
 }
 
 update_script() {
