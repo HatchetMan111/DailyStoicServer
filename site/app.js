@@ -7,130 +7,13 @@
   const KEY_SAVED = "ds.saved";   // ["10-24", ...]
   const KEY_NOTES = "ds.notes";   // {"10-24": "text", ...}
 
-  const I18N = {
-    de: {
-      lang: "de",
-      appName: "Daily Stoic",
-      skip: "Zum Lesen springen",
-      navAria: "Hauptnavigation",
-      today: "Heute",
-      months: "Monate",
-      saved: "Gespeichert",
-      wordmarkAria: "Daily Stoic, zu heute",
-      langSwitch: "Auf Englisch umschalten",
-      loading: "Das Buch wird geöffnet …",
-      loadError: "Das Buch konnte nicht geöffnet werden. Prüfe deine Verbindung und lade neu.",
-      noscript: "Daily Stoic braucht JavaScript, um die heutige Lesung zu öffnen.",
-      todayPrefix: "Heute, ",
-      forTodayLabel: "Für heute",
-      practiceAria: "Übung für heute",
-      save: "Merken",
-      saved: "Gemerkt",
-      removedSaved: "Aus der Merkliste entfernt",
-      share: "Teilen",
-      copied: "In die Zwischenablage kopiert",
-      copyFailed: "Kopieren nicht möglich",
-      yourNotes: "Deine Notizen",
-      notePlaceholder: "Was verlangt das heute von dir?",
-      noteSaved: "Gespeichert",
-      saveFailed: "Auf diesem Gerät konnte nicht gespeichert werden",
-      otherDays: "Andere Tage",
-      prevMonth: "Zurück",
-      nextMonth: "Weiter",
-      allMonths: "Alle Monate",
-      otherMonths: "Andere Monate",
-      theYear: "Das Jahr",
-      lede: "Zwölf Themen, eines für jeden Monat. Jeder Tag verbindet eine Passage von Marc Aurel, Epiktet oder Seneca mit einer kurzen Reflexion und einer praktischen Übung.",
-      colophon: "Die Zitate stammen aus den gemeinfreien englischen Übersetzungen von George Long (Marc Aurel, Epiktet) und Richard M. Gummere (Seneca) und wurden für diese Ausgabe ins Deutsche übertragen.",
-      aboutLink: "Über dieses Buch",
-      monthsTitle: "Monate",
-      savedTitle: "Gespeichert",
-      nothingSaved: "Noch nichts gespeichert. Tippe an einem Tag auf „Merken“, um ihn hier zu behalten.",
-      daysWithNotes: "Tage mit Notizen",
-      hasNotes: "mit Notizen",
-      dataHeading: "Deine Notizen und gemerkten Tage",
-      dataText: "Sie liegen nur auf diesem Gerät. Exportiere eine Kopie, um sie zu sichern oder auf ein anderes Gerät zu übertragen.",
-      exportNotes: "Notizen exportieren",
-      importNotes: "Notizen importieren",
-      exported: "Notizen exportiert",
-      importedOne: "1 Notiz importiert",
-      importedMany: "{n} Notizen importiert",
-      importFailed: "Diese Datei ist kein Daily-Stoic-Export",
-      aboutTitle: "Über dieses Buch",
-      aboutBody: `<p>Daily Stoic gibt dir für jeden Tag des Jahres eine kurze Passage – auch am 29. Februar. Die Texte stammen von drei römischen Stoikern:</p>
-        <ul>
-          <li>Marc Aurel, <em>Selbstbetrachtungen</em></li>
-          <li>Epiktet, <em>Gespräche</em> (Auswahl) und <em>Handbüchlein der Moral</em></li>
-          <li>Seneca, <em>Briefe an Lucilius</em></li>
-        </ul>
-        <p>Die englischen Zitate stammen aus den gemeinfreien Übersetzungen von George Long und Richard M. Gummere und wurden für diese Ausgabe ins Deutsche übertragen. Titel, Reflexionen und praktische Übungen sind eigene Texte. Diese App steht in keiner Verbindung zu anderen Büchern ähnlichen Namens.</p>
-        <p>Sie funktioniert ohne Verbindung, sobald sie einmal geöffnet wurde. Um sie auf dem Handy zu behalten, nutze <em>Zum Home-Bildschirm hinzufügen</em> im Browser. Notizen und gemerkte Tage bleiben auf deinem Gerät.</p>`,
-      edition: "Ausgabe",
-    },
-    en: {
-      lang: "en",
-      appName: "Daily Stoic",
-      skip: "Skip to reading",
-      navAria: "Main",
-      today: "Today",
-      months: "Months",
-      saved: "Saved",
-      wordmarkAria: "Daily Stoic, go to today",
-      langSwitch: "Switch to German",
-      loading: "Opening the book…",
-      loadError: "Couldn’t open the book. Check your connection and reload.",
-      noscript: "Daily Stoic needs JavaScript to open today’s reading.",
-      todayPrefix: "Today, ",
-      forTodayLabel: "For today",
-      practiceAria: "Practice for today",
-      save: "Save",
-      saved: "Saved",
-      removedSaved: "Removed from saved",
-      share: "Share",
-      copied: "Copied to clipboard",
-      copyFailed: "Couldn’t copy",
-      yourNotes: "Your notes",
-      notePlaceholder: "What does this ask of you today?",
-      noteSaved: "Saved",
-      saveFailed: "Couldn’t save on this device",
-      otherDays: "Other days",
-      prevMonth: "Previous",
-      nextMonth: "Next",
-      allMonths: "All months",
-      otherMonths: "Other months",
-      theYear: "The year",
-      lede: "Twelve themes, one for each month. Every day pairs a passage from Marcus Aurelius, Epictetus or Seneca with a short reflection and something to practise.",
-      colophon: "Quotations from George Long’s translations of Marcus Aurelius and Epictetus and Richard M. Gummere’s translation of Seneca, all in the public domain. German edition translated for this project.",
-      aboutLink: "About this book",
-      monthsTitle: "Months",
-      savedTitle: "Saved",
-      nothingSaved: "Nothing saved yet. Tap Save on any day to keep it here.",
-      daysWithNotes: "Days with notes",
-      hasNotes: "has notes",
-      dataHeading: "Your notes and saved days",
-      dataText: "They live only on this device. Export a copy to back them up or move them to another phone.",
-      exportNotes: "Export notes",
-      importNotes: "Import notes",
-      exported: "Notes exported",
-      importedOne: "Imported 1 note",
-      importedMany: "Imported {n} notes",
-      importFailed: "That file isn’t a Daily Stoic export",
-      aboutTitle: "About this book",
-      aboutBody: `<p>Daily Stoic gives you one short passage for each day of the year, including February 29. The passages come from three Roman Stoics:</p>
-        <ul>
-          <li>Marcus Aurelius, <em>Meditations</em>, translated by George Long</li>
-          <li>Epictetus, <em>Discourses</em> (selection) and <em>Enchiridion</em>, translated by George Long</li>
-          <li>Seneca, <em>Moral Letters to Lucilius</em>, translated by Richard M. Gummere</li>
-        </ul>
-        <p>Every quotation was pulled from those public-domain texts by script, word for word. The titles, reflections and practices are original. This app is not affiliated with any other book of a similar name. The German edition translates the quotations and the original texts for this project.</p>
-        <p>It works without a connection once opened. To keep it on your phone, use your browser’s <em>Add to Home Screen</em>. Notes and saved days stay on your device.</p>`,
-      edition: "Edition",
-    },
-  };
+  const I18N = window.DS_I18N;
 
   const main = document.getElementById("main");
   const toastEl = document.querySelector(".toast");
   const langBtn = document.getElementById("lang-switch");
+  const offlineBanner = document.getElementById("offline-banner");
+  const offlineText = document.getElementById("offline-text");
 
   let LANG = (() => {
     try {
@@ -217,6 +100,19 @@
     langBtn.setAttribute("lang", LANG === "de" ? "en" : "de");
     const nos = document.getElementById("noscript-msg");
     if (nos) nos.textContent = T.noscript;
+    updateOffline();
+  }
+
+  function updateOffline() {
+    const off = navigator.onLine === false;
+    offlineBanner.hidden = !off;
+    if (off) offlineText.textContent = T.offline;
+  }
+
+  function showLoadError() {
+    main.innerHTML = `<div class="load-error"><p class="loading">${T.loadError}</p><button class="btn" type="button" data-act="retry">${T.retry}</button></div>`;
+    const btn = main.querySelector('[data-act="retry"]');
+    if (btn) btn.addEventListener("click", () => setLanguage(LANG, { persist: false }));
   }
 
   // ------------------------------------------------------------ views
@@ -378,7 +274,7 @@
       <section>
         <h1 class="page-title">${T.savedTitle}</h1>
         ${saved.length ? `<ol class="saved-list">${saved.map(item).join("")}</ol>`
-          : `<p class="empty">${T.nothingSaved}</p>`}
+          : `<div class="empty"><p>${T.nothingSaved}</p><p><a class="btn" href="#/">${T.goToday}</a></p></div>`}
         ${noted.length ? `<h2 class="page-title" style="font-size:1.4rem;margin-top:2.2rem">${T.daysWithNotes}</h2>
           <ol class="saved-list">${noted.sort().map(item).join("")}</ol>` : ""}
         <div class="data-tools">
@@ -518,7 +414,7 @@
     try {
       DATA = await loadData(LANG);
     } catch {
-      main.innerHTML = `<p class="loading">${T.loadError}</p>`;
+      showLoadError();
       return;
     }
     ALL = DATA.months.flatMap((m) => m.entries);
@@ -535,10 +431,12 @@
   async function boot() {
     applyChrome();
     window.addEventListener("hashchange", route);
+    window.addEventListener("online", updateOffline);
+    window.addEventListener("offline", updateOffline);
     try {
       await setLanguage(LANG, { persist: false });
     } catch {
-      main.innerHTML = `<p class="loading">${T.loadError}</p>`;
+      showLoadError();
     }
   }
 

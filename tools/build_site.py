@@ -25,7 +25,7 @@ DATA = SITE / "data"
 
 DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 FIELDS = ["title", "quote", "cite", "reflection", "practice"]
-APP_FILES = ["index.html", "styles.css", "app.js", "manifest.webmanifest"]
+APP_FILES = ["index.html", "styles.css", "i18n.js", "app.js", "manifest.webmanifest"]
 
 MONTHS_DE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
              "August", "September", "Oktober", "November", "Dezember"]

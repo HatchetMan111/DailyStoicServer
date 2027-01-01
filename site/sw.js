@@ -1,12 +1,13 @@
 /* Daily Stoic service worker: precache the whole book (DE + EN), serve it offline.
    VERSION is stamped by tools/build_site.py from a hash of the app files and data,
    so any change produces a new cache and old caches are deleted. */
-const VERSION = "9c23cb5f6b";
+const VERSION = "d5dba5c13f";
 const CACHE = `daily-stoic-${VERSION}`;
 const ASSETS = [
   "./",
   "index.html",
   "styles.css",
+  "i18n.js",
   "app.js",
   "data/entries.de.json",
   "data/entries.en.json",

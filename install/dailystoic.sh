@@ -12,32 +12,34 @@
 #  keine Cloud – Notizen und gemerkte Tage bleiben im Browser (localStorage).
 #
 #  Architektur im Container: nginx (Port 8785) liefert /opt/daily-stoic/site
-#  aus (index.html, app.js, styles.css, fonts/, icons/, data/entries.{de,en}.json,
-#  manifest.webmanifest, sw.js). Der Installer lädt das Site-Verzeichnis aus
+#  aus (index.html, app.js, i18n.js, styles.css, fonts/, icons/,
+#  data/entries.{de,en}.json, manifest.webmanifest, sw.js) und beantwortet
+#  GET /health mit 200 "ok". Der Installer lädt das Site-Verzeichnis aus
 #  diesem Repo; Updates tauschen es atomar aus.
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)"
+#    bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com/HatchetMan111/DailyStoicServer/main/install/dailystoic.sh)"
 #
 #  Mit Optionen (direkt hinter dem schließenden Anführungszeichen oder mit --):
 #    ... " --id 150 --port 8785 --memory 512
 #
-#  Update / Status / Deinstall / Debug:
+#  Update / Status / Deinstall / Debug / Neu aufsetzen:
 #    ... " --update   |  ... " --status  |  ... " --uninstall --yes  |  ... " --debug
+#    ... " --force     (eigenen Container löschen und frisch installieren; mit --yes ohne Rückfrage)
 # =============================================================================
 
 # shellcheck disable=SC1111  # deutsche Anführungszeichen („…“) sind Absicht
 set -Eeuo pipefail
 
 # ── Identität & Defaults ────────────────────────────────────────────────────
-INSTALLER_VERSION="1.0.0"
+INSTALLER_VERSION="1.1.0"
 APP_DISPLAY="Daily Stoic"
 CT_HOSTNAME="${CT_HOSTNAME:-daily-stoic}"
 SITE_DIR="/opt/daily-stoic/site"
 APP_DIR="/opt/daily-stoic"
 CONF_FILE="/etc/daily-stoic.conf"
 SERVICE_NAME="nginx"
-HEALTH_PATH="/"
+HEALTH_PATH="/health"
 REPO_OWNER="HatchetMan111"
 REPO_NAME="DailyStoicServer"
 REPO_REF="main"
@@ -45,11 +47,11 @@ TARBALL_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}/archive/refs/heads/${
 RAW_URL="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/main/install/dailystoic.sh"
 UPSTREAM_URL="https://github.com/ddiazag1/daily-stoic"
 # shellcheck disable=SC2016  # Absicht: Literal für Ausgaben/README
-ONE_LINER="bash -c \"\$(wget -qLO - ${RAW_URL})\""
+ONE_LINER="bash -c \"\$(wget --no-cache --no-cookies -qLO - ${RAW_URL})\""
 
 DEFAULT_PORT=8785
 DEFAULT_CORES=1
-DEFAULT_RAM=512            # MB – nginx + statische Dateien
+DEFAULT_RAM=1024           # MB – nginx + statische Dateien (Skill-Default 1–2 GB)
 DEFAULT_SWAP=512
 DEFAULT_DISK=4             # GB – Debian + nginx + Site (~15 MB belegt)
 DEFAULT_BRIDGE="vmbr0"
@@ -79,6 +81,7 @@ MODE="install"
 NON_INTERACTIVE=0
 YES=0
 DEBUG=0
+FORCE_RECREATE=0
 CURRENT_STAGE="Initialisierung"
 LOG_FILE="${DAILYSTOIC_LOG_FILE:-/tmp/dailystoic-installer-$(date +%Y%m%d-%H%M%S).log}"
 
@@ -93,9 +96,10 @@ msg_ok()   { printf '%s[ OK ]%s %s\n' "$GN" "$CL" "$*"; }
 msg_warn() { printf '%s[WARN]%s %s\n' "$YW" "$CL" "$*" >&2; }
 msg_err()  { printf '%s[FAIL]%s %s\n' "$RD" "$CL" "$*" >&2; }
 
-# Komplettes Log mitschneiden (sofern beschreibbar).
+# Komplettes Log mitschneiden (sofern beschreibbar). Passwortzeilen werden
+# nur auf dem Terminal gezeigt und im Log redigiert.
 if mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null && : >>"$LOG_FILE" 2>/dev/null; then
-  exec > >(tee -a "$LOG_FILE") 2>&1
+  exec > >(tee >(sed -u -E 's/^(  Root-PW   : ).*/\1(nicht protokolliert – nur Terminalausgabe)/' >> "$LOG_FILE")) 2>&1
 fi
 
 # ── Fehlerkette: Exit-Code, Zeile, Befehl, Phase, CTID + Container-Diagnose ──
@@ -120,6 +124,10 @@ on_error() {
     pct exec "$CT_ID" -- journalctl -u "$SERVICE_NAME" -n 40 --no-pager 2>&1 >&2 || true
     msg_err "Container ${CT_ID} bleibt zur Inspektion bestehen: pct enter ${CT_ID}"
   fi
+  if [[ -s "$LOG_FILE" ]]; then
+    msg_err "--- letzte Logzeilen (${LOG_FILE}) ---"
+    tail -n 20 "$LOG_FILE" >&2 || true
+  fi
   printf 'Für den vollständigen bash-Trace denselben Befehl mit --debug starten.\n' >&2
 }
 trap 'rc=$?; trap - ERR; on_error "$rc" "$LINENO" "$BASH_COMMAND"; exit "$rc"' ERR
@@ -134,6 +142,7 @@ Optionen:
   --update                Vorhandene Installation aktualisieren (Site neu laden + nginx neu starten)
   --status                Status der Installation anzeigen
   --uninstall [--yes]     Container stoppen und löschen (Notizen im Browser bleiben unberührt)
+  --force                 Eigenen Container löschen und frisch installieren (mit --yes ohne Rückfrage)
   --non-interactive       Keine Rückfragen; Defaults / Umgebungsvariablen verwenden
   --debug                 Bash-Trace (set -x) für die Fehlersuche
   -h, --help              Diese Hilfe
@@ -150,7 +159,7 @@ Installations-Optionen:
   --disk <GB>             Root-Disk in GB (Default: ${DEFAULT_DISK})
   --storage <name>        Ziel-Storage (Default: automatisch, Thin-Pool mit Reserve zuerst)
   --bridge <name>         Netzwerk-Bridge (Default: ${DEFAULT_BRIDGE})
-  --password <pw>         Root-Passwort im Container (Default: generiert)
+  --password <pw>         Root-Passwort im Container (Default: verdeckt abfragen bzw. generieren)
 
 Umgebungsvariablen: CTID CPU CORES RAM MEMORY SWAP DISK ROOTFS STORAGE BRIDGE
                     STATIC_IP GATEWAY CT_PASSWORD PORT HOST_PORT TZ UNPRIV
@@ -178,6 +187,7 @@ while (($#)); do
     --update)          MODE="update" ;;
     --status)          MODE="status" ;;
     --uninstall)       MODE="uninstall" ;;
+    --force)           FORCE_RECREATE=1 ;;
     --yes|-y)          YES=1 ;;
     --non-interactive) NON_INTERACTIVE=1 ;;
     --debug|-x)        DEBUG=1 ;;
@@ -282,7 +292,7 @@ wait_for_container() {
 ct_run() {
   local script
   script=$(cat)
-  pct exec "$CT_ID" -- bash -c "$script" -- "$@"
+  pct exec "$CT_ID" -- bash -c "$script" -- "$@" < /dev/null
 }
 
 ask() { # <prompt> <default> <zielvariable>
@@ -297,6 +307,35 @@ ask() { # <prompt> <default> <zielvariable>
     read -erp "${prompt}: " answer || true
   fi
   printf -v "$__var" '%s' "${answer:-$default}"
+}
+
+ask_password() { # <prompt> <zielvariable> – verdeckt, leer = generieren, min. 12 Zeichen
+  local prompt=$1 __var=$2 p1="" p2=""
+  if (( NON_INTERACTIVE )); then
+    printf -v "$__var" '%s' "$CT_PASSWORD"
+    return 0
+  fi
+  if [[ -n "$CT_PASSWORD" ]]; then
+    printf -v "$__var" '%s' "$CT_PASSWORD"
+    return 0
+  fi
+  while true; do
+    read -rsp "${prompt} (leer = automatisch generieren): " p1; echo
+    if [[ -z "$p1" ]]; then
+      printf -v "$__var" ''
+      return 0
+    fi
+    if (( ${#p1} < 12 )); then
+      msg_warn "Mindestens 12 Zeichen."
+      continue
+    fi
+    read -rsp "Passwort wiederholen: " p2; echo
+    if [[ "$p1" == "$p2" ]]; then
+      printf -v "$__var" '%s' "$p1"
+      return 0
+    fi
+    msg_warn "Passwörter stimmen nicht überein."
+  done
 }
 
 ask_yes_no() { # <prompt> <default: y|n>
@@ -595,7 +634,7 @@ if [[ ! -d "$SRC" ]]; then
   echo "site/ fehlt im Archiv (Inhalt: $(ls /tmp/daily-stoic-fetch | head -n 20 | tr '\n' ' '))." >&2
   exit 1
 fi
-for f in index.html app.js styles.css sw.js manifest.webmanifest data/entries.de.json data/entries.en.json; do
+for f in index.html app.js i18n.js styles.css sw.js manifest.webmanifest data/entries.de.json data/entries.en.json; do
   [[ -f "$SRC/$f" ]] || { echo "Datei fehlt im Site-Archiv: $f" >&2; exit 1; }
 done
 
@@ -643,6 +682,10 @@ server {
     add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'" always;
     add_header Cache-Control "no-cache" always;
 
+    location = /health {
+        default_type text/plain;
+        return 200 "ok";
+    }
     location = /manifest.webmanifest {
         types { application/manifest+json webmanifest; }
         try_files $uri =404;
@@ -685,10 +728,18 @@ verify() {
     [[ "$http" == "200" ]] && break
     sleep 1
   done
-  if [[ "$http" == "200" ]] && grep -q 'Daily Stoic' "$body" 2>/dev/null; then
-    msg_ok "Web-UI antwortet: ${base}${HEALTH_PATH} → HTTP 200 (Daily Stoic)"
+  if [[ "$http" == "200" ]] && grep -q 'ok' "$body" 2>/dev/null; then
+    msg_ok "Healthcheck: ${base}${HEALTH_PATH} → HTTP 200 (ok)"
   else
-    msg_err "Web-UI antwortet nicht korrekt: HTTP ${http:-000} auf ${base}${HEALTH_PATH}"
+    msg_err "Healthcheck fehlgeschlagen: HTTP ${http:-000} auf ${base}${HEALTH_PATH}"
+    ok=0
+  fi
+
+  http=$(curl -sS -o "$body" -w '%{http_code}' --max-time 5 "${base}/" 2>/dev/null || true)
+  if [[ "$http" == "200" ]] && grep -q 'Daily Stoic' "$body" 2>/dev/null; then
+    msg_ok "Web-UI antwortet: ${base}/ → HTTP 200 (Daily Stoic)"
+  else
+    msg_err "Web-UI antwortet nicht korrekt: HTTP ${http:-000} auf ${base}/"
     ok=0
   fi
   rm -f "$body"
@@ -718,10 +769,15 @@ site_version() {
 }
 
 summary() {
-  local ver onboot rootfs
+  local ver onboot rootfs cfg cores_now memory_now swap_now disk_info
+  cfg=$(pct config "$CT_ID" 2>/dev/null || true)
   ver=$(site_version)
-  onboot=$(pct config "$CT_ID" 2>/dev/null | awk -F': ' '/^onboot:/{print $2; exit}' || true)
-  rootfs=$(pct config "$CT_ID" 2>/dev/null | awk -F': ' '/^rootfs:/{print $2; exit}' || true)
+  onboot=$(printf '%s\n' "$cfg" | awk -F': ' '/^onboot:/{print $2; exit}' || true)
+  rootfs=$(printf '%s\n' "$cfg" | awk -F': ' '/^rootfs:/{print $2; exit}' || true)
+  cores_now=$(printf '%s\n' "$cfg" | awk -F': ' '/^cores:/{print $2; exit}' || true)
+  memory_now=$(printf '%s\n' "$cfg" | awk -F': ' '/^memory:/{print $2; exit}' || true)
+  swap_now=$(printf '%s\n' "$cfg" | awk -F': ' '/^swap:/{print $2; exit}' || true)
+  disk_info=$(printf '%s\n' "$rootfs" | sed -n 's/.*size=\([^,]*\).*/\1/p')
 
   printf '\n'
   msg_ok "${APP_DISPLAY} wurde erfolgreich installiert."
@@ -729,11 +785,11 @@ summary() {
   printf '  CTID      : %s (%s)\n' "$CT_ID" "$CT_HOSTNAME"
   printf '  App       : %s – deutsche Ausgabe, EN/DE-Umschalter in der Kopfzeile\n' "$APP_DISPLAY"
   printf '  Version   : %s (Site-Stand)\n' "${ver:-unbekannt}"
-  printf '  Ressourcen: %s vCPU, %s MB RAM, %s MB Swap, %s GB Disk\n' "$CORES" "$RAM" "$SWAP" "$DISK"
+  printf '  Ressourcen: %s vCPU, %s MB RAM, %s MB Swap, %s Disk\n' "${cores_now:-$CORES}" "${memory_now:-$RAM}" "${swap_now:-$SWAP}" "${disk_info:-${DISK}G}"
   printf '  Storage   : %s\n' "${rootfs:-${STORAGE:-unbekannt}}"
   printf '  onboot    : %s\n' "${onboot:-?}"
   if [[ -n "$CT_PASSWORD" ]]; then
-    printf '  Root-PW   : %s (Klartext – nach dem ersten Login ändern!)\n' "$CT_PASSWORD"
+    printf '  Root-PW   : %s (nur hier sichtbar, nicht im Log – nach dem ersten Login ändern!)\n' "$CT_PASSWORD"
   fi
   printf '  Update    : %s -- --update --id %s\n' "$ONE_LINER" "$CT_ID"
   printf '  Status    : %s -- --status --id %s\n' "$ONE_LINER" "$CT_ID"
@@ -790,7 +846,7 @@ status_script() {
   CURRENT_STAGE="Status"
   resolve_existing_ct
 
-  local running=0 state onboot rootfs svc="-" http="-" ip="" ver
+  local running=0 state onboot rootfs svc="-" http="-" health="-" ip="" ver
   if ct_running "$CT_ID"; then running=1; fi
   state=$(pct status "$CT_ID" 2>/dev/null | awk '{print $2}' || true)
   onboot=$(pct config "$CT_ID" 2>/dev/null | awk -F': ' '/^onboot:/{print $2; exit}' || true)
@@ -810,13 +866,16 @@ status_script() {
     fi
     ver=$(site_version)
     http=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
+      "http://${ip}:${PORT}/" 2>/dev/null || true)
+    health=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
       "http://${ip}:${PORT}${HEALTH_PATH}" 2>/dev/null || true)
     printf '  IP        : %s\n' "${ip:-?}"
     printf '  Service   : %s (nginx)\n' "${svc:-unknown}"
     printf '  HTTP /    : %s\n' "${http:-000}"
+    printf '  Health    : %s\n' "${health:-000}"
     printf '  URL       : http://%s:%s/\n' "$ip" "$PORT"
     printf '  Version   : %s\n' "${ver:-?}"
-    if [[ "$svc" == "active" && "$http" == "200" ]]; then
+    if [[ "$svc" == "active" && "$http" == "200" && "$health" == "200" ]]; then
       exit 0
     fi
     exit 1
@@ -871,7 +930,10 @@ main() {
       ;;
   esac
 
-  # Installationsmodus: CT-ID bestimmen.
+  # Installationsmodus: CT-ID bestimmen (--force findet den eigenen Container).
+  if (( FORCE_RECREATE )) && [[ -z "$CT_ID" ]]; then
+    CT_ID=$(find_ct_by_hostname || true)
+  fi
   if [[ -z "$CT_ID" ]]; then
     CT_ID=$(next_free_id)
   fi
@@ -884,7 +946,7 @@ main() {
     done
     CT_ID="$input"
 
-    if ct_exists "$CT_ID"; then
+    if (( ! FORCE_RECREATE )) && ct_exists "$CT_ID"; then
       if [[ "$(ct_hostname "$CT_ID")" == "$CT_HOSTNAME" ]]; then
         if ask_yes_no "Container ${CT_ID} (${CT_HOSTNAME}) existiert bereits – Update durchführen?" y; then
           update_script
@@ -911,8 +973,33 @@ main() {
     if [[ -n "$STATIC_IP" ]]; then
       ask "Gateway" "$GATEWAY" GATEWAY
     fi
-    ask "Root-Passwort für den Container (leer = generieren)" "$CT_PASSWORD" CT_PASSWORD
+    ask_password "Root-Passwort für Container ${CT_ID}" CT_PASSWORD
     validate_inputs
+  fi
+
+  # --force: eigenen Container löschen und frisch aufsetzen.
+  if (( FORCE_RECREATE )) && ct_exists "$CT_ID"; then
+    if [[ "$(ct_hostname "$CT_ID")" != "$CT_HOSTNAME" ]]; then
+      msg_err "Container-ID ${CT_ID} gehört nicht zu ${APP_DISPLAY} (Name: $(ct_hostname "$CT_ID")) – --force löscht nur eigene Container."
+      exit 1
+    fi
+    msg_warn "--force: Container ${CT_ID} (${CT_HOSTNAME}) wird gelöscht und neu angelegt."
+    if (( ! YES )); then
+      if (( NON_INTERACTIVE )); then
+        msg_err "--force löscht Container ${CT_ID}. In nicht-interaktiver Ausführung zusätzlich --yes angeben."
+        exit 1
+      fi
+      if ! ask_yes_no "Container ${CT_ID} wirklich löschen und neu installieren?" n; then
+        msg_info "Abgebrochen – nichts geändert."
+        exit 0
+      fi
+    fi
+    if ct_running "$CT_ID"; then
+      msg_info "Stoppe Container ${CT_ID}"
+      pct stop "$CT_ID" >/dev/null 2>&1 || true
+    fi
+    pct destroy "$CT_ID" --purge
+    msg_ok "Container ${CT_ID} gelöscht (--force)"
   fi
 
   # Idempotenz: existierender Container → Update anbieten (bzw. Fehler bei fremdem CT).

@@ -248,6 +248,9 @@ case "$cmd" in
         [[ -f "$HS/ct_${id}.status" ]] || exit 2
         echo "hostname: $(cat "$HS/ct_${id}.hostname" 2>/dev/null || echo ct-$id)"
         echo "onboot: $(cat "$HS/ct_${id}.onboot" 2>/dev/null || echo 0)"
+        echo "cores: $(cat "$HS/ct_${id}.cores" 2>/dev/null || echo 1)"
+        echo "memory: $(cat "$HS/ct_${id}.memory" 2>/dev/null || echo 512)"
+        echo "swap: $(cat "$HS/ct_${id}.swap" 2>/dev/null || echo 512)"
         echo "rootfs: $(cat "$HS/ct_${id}.rootfs" 2>/dev/null || echo local:$id/vm-$id-disk-0,size=4G)"
         exit 0 ;;
     set)
@@ -266,10 +269,14 @@ case "$cmd" in
             echo "mock: Template $tmpl nicht vorhanden" >&2; exit 2
         fi
         hostname="ct-$id"; rootfs="local:$id/vm-$id-disk-0,size=4G"
+        cores="1"; memory="512"; swap="512"
         prev=""
         for a in "$@"; do
             case "$prev" in
                 --hostname) hostname="$a" ;;
+                --cores)    cores="$a" ;;
+                --memory)   memory="$a" ;;
+                --swap)     swap="$a" ;;
                 --rootfs)   st="${a%%:*}"; sz="${a##*:}"; rootfs="${st}:${id}/vm-${id}-disk-0,size=${sz}G" ;;
             esac
             prev="$a"
@@ -280,6 +287,9 @@ case "$cmd" in
         echo "$hostname" > "$HS/ct_${id}.hostname"
         # PVE-9-Eigenheit: --onboot wird beim create ignoriert; erst `pct set` wirkt.
         echo "0" > "$HS/ct_${id}.onboot"
+        echo "$cores" > "$HS/ct_${id}.cores"
+        echo "$memory" > "$HS/ct_${id}.memory"
+        echo "$swap" > "$HS/ct_${id}.swap"
         echo "$rootfs" > "$HS/ct_${id}.rootfs"
         exit 0 ;;
     start)
@@ -295,7 +305,8 @@ case "$cmd" in
     destroy)
         /bin/sed -i "/^$id /d" "$HS/ct_list"
         rm -f "$HS/ct_${id}".status "$HS/ct_${id}".create "$HS/ct_${id}".hostname \
-              "$HS/ct_${id}".onboot "$HS/ct_${id}".rootfs "$HS/nginx_active"
+              "$HS/ct_${id}".onboot "$HS/ct_${id}".cores "$HS/ct_${id}".memory \
+              "$HS/ct_${id}".swap "$HS/ct_${id}".rootfs "$HS/nginx_active"
         exit 0 ;;
     exec)
         if [[ "${1:-}" == "--" ]]; then shift; fi
@@ -372,6 +383,7 @@ if [[ "$url" == "http://10.120.5.42:"* ]]; then
     fi
     case "$path" in
         /)                          emit 200 '<!doctype html><title>Daily Stoic – Tägliche Stoa</title>'; exit 0 ;;
+        /health)                    emit 200 'ok'; exit 0 ;;
         /data/entries.de.json)      emit 200 '{"version":"testver0001","months":[]}'; exit 0 ;;
         /data/entries.en.json)      emit 200 '{"version":"testver0001","months":[]}'; exit 0 ;;
         /manifest.webmanifest)      emit 200 '{"name":"Daily Stoic"}'; exit 0 ;;
@@ -567,7 +579,7 @@ echo "════════════════════════�
 t "--help"
 reset_state
 ec=$(run_installer --help); assert_exit 0 "$ec"
-assert_out "--update"; assert_out "--non-interactive"; assert_out "Daily Stoic"
+assert_out "--update"; assert_out "--non-interactive"; assert_out "Daily Stoic"; assert_out "--force"
 
 t "unbekannte Option"
 reset_state
@@ -625,7 +637,7 @@ ec=$(run_installer "${INSTALL_ARGS[@]}"); assert_exit 0 "$ec"
 assert_out "erfolgreich installiert"
 assert_out "http://10.120.5.42:8785/"
 assert_out "CTID      : 150 (daily-stoic)"
-assert_out "1 vCPU, 512 MB RAM, 512 MB Swap, 4 GB Disk"
+assert_out "1 vCPU, 1024 MB RAM, 512 MB Swap, 4G Disk"
 assert_out "Root-PW   :"
 assert_out "-- --update --id 150"
 assert_out "Storage automatisch gewählt: local ("
@@ -657,8 +669,28 @@ assert_calls 1 "pct set 150 --onboot 1"
 assert_calls 1 "systemctl restart nginx"
 assert_calls 1 "nginx -t"
 assert_out "Storage automatisch gewählt: local ("
+assert_out "Healthcheck: http://10.120.5.42:8785/health → HTTP 200 (ok)"
+assert_out "Web-UI antwortet: http://10.120.5.42:8785/ → HTTP 200 (Daily Stoic)"
 assert_out "Asset data/entries.de.json → HTTP 200"
 assert_out "Asset sw.js → HTTP 200"
+assert_fcontains "$NGINX_MOCK" "location = /health"
+assert_fcontains "$NGINX_MOCK" 'return 200 "ok";' 
+
+pw_plain=$(/bin/sed -n 's/^  Root-PW   : \([^ ]*\).*/\1/p' "$CUR_DIR/out.log" | head -n1)
+if [[ -n "$pw_plain" ]]; then
+    if /bin/grep -qF -- "$pw_plain" "$CUR_DIR/installer.log" 2>/dev/null; then
+        fail "Root-PW steht im Installer-Log"
+    else
+        pass "Root-PW nicht im Installer-Log"
+    fi
+    if /bin/grep -qF "(nicht protokolliert" "$CUR_DIR/installer.log" 2>/dev/null; then
+        pass "Log enthält redigierte Root-PW-Zeile"
+    else
+        fail "redigierte Root-PW-Zeile fehlt im Log"
+    fi
+else
+    fail "Root-PW nicht in der Ausgabe gefunden"
+fi
 
 t "Template-Wahl: arm64-Host filtert amd64-Templates heraus"
 reset_state
@@ -734,7 +766,7 @@ ec=$(run_installer --non-interactive --id 150 --ip 10.20.30.40/24 --gateway 10.2
 assert_fcontains "$HS/ct_150.create" "ip=10.20.30.40/24,gw=10.20.30.1"
 assert_out "http://10.120.5.42:9001/"
 assert_out "CTID      : 150 (stoic-buch)"
-assert_out "2 vCPU, 1024 MB RAM, 512 MB Swap, 8 GB Disk"
+assert_out "2 vCPU, 1024 MB RAM, 512 MB Swap, 8G Disk"
 assert_fcontains "$NGINX_MOCK" "listen 9001;"
 assert_fcontains "$CONF_MOCK" "PORT=9001"
 
@@ -759,7 +791,7 @@ reset_state
 ec=$(run_installer_env "CTID=155 PORT=8790 RAM=768 CORES=2 DISK=6" --non-interactive); assert_exit 0 "$ec"
 assert_out "CTID      : 155 (daily-stoic)"
 assert_out "http://10.120.5.42:8790/"
-assert_out "2 vCPU, 768 MB RAM, 512 MB Swap, 6 GB Disk"
+assert_out "2 vCPU, 768 MB RAM, 512 MB Swap, 6G Disk"
 
 t "Idempotenz: erneuter Lauf auf eigenem CT → Update statt Neuanlage"
 reset_state
@@ -772,6 +804,44 @@ assert_out "erfolgreich installiert"
 calls_after=$(/bin/grep -c "pct create" "$HS/calls.log" || true)
 if [[ "$calls_before" == "$calls_after" ]]; then pass "kein zweites pct create"; else fail "pct create erneut aufgerufen"; fi
 assert_file "$SITE_MOCK/data/entries.de.json"
+
+t "--force: eigener CT wird gelöscht und frisch neu angelegt (mit --yes)"
+reset_state
+ec=$(run_installer "${INSTALL_ARGS[@]}"); assert_exit 0 "$ec"
+: > "$HS/calls.log"
+ec=$(run_installer --force --yes --id 150 --non-interactive); assert_exit 0 "$ec"
+assert_out "gelöscht (--force)"
+assert_out "erfolgreich installiert"
+assert_calls 1 "pct stop 150"
+assert_calls 1 "pct destroy 150 --purge"
+assert_calls 1 "pct create 150"
+assert_file "$SITE_MOCK/index.html"
+assert_fcontains "$NGINX_MOCK" "location = /health"
+
+t "--force: nicht-interaktiv ohne --yes verweigert das Löschen"
+reset_state
+ec=$(run_installer "${INSTALL_ARGS[@]}"); assert_exit 0 "$ec"
+ec=$(run_installer --force --id 150 --non-interactive); assert_nonzero "$ec"
+assert_out "zusätzlich --yes angeben"
+assert_no_calls "pct destroy 150"
+assert_file "$HS/ct_150.status"
+
+t "--force: fremder CT am Ziel wird nicht gelöscht"
+reset_state
+echo "150 running fremd" >> "$HS/ct_list"
+echo "running" > "$HS/ct_150.status"; echo "fremd" > "$HS/ct_150.hostname"
+ec=$(run_installer --force --yes --id 150 --non-interactive); assert_nonzero "$ec"
+assert_out "--force löscht nur eigene Container"
+assert_no_calls "pct destroy"
+assert_file "$HS/ct_150.status"
+
+t "--force: ohne --id findet und ersetzt den eigenen Container per Hostname"
+reset_state
+ec=$(run_installer "${INSTALL_ARGS[@]}"); assert_exit 0 "$ec"
+ec=$(run_installer --force --yes --non-interactive); assert_exit 0 "$ec"
+assert_out "CTID      : 150 (daily-stoic)"
+assert_calls 1 "pct destroy 150 --purge"
+assert_calls 1 "pct create 150"
 
 # ════════════════ C. Update ════════════════
 t "--update: Site neu laden, nginx neu starten, Konfiguration erhalten"
@@ -822,6 +892,7 @@ assert_out "Zustand   : running"
 assert_out "onboot    : 1"
 assert_out "Service   : active (nginx)"
 assert_out "HTTP /    : 200"
+assert_out "Health    : 200"
 assert_out "http://10.120.5.42:8785/"
 assert_out "Version   : ${SITE_VER}"
 
@@ -913,8 +984,8 @@ t "nginx-Konfigurationsdatei im Repo deckt sich mit Installer-Template"
 if [[ -f "$NGINX_SOURCE" ]]; then
     pass "deploy/dailystoic.nginx.conf vorhanden"
     if /bin/grep -q 'listen 8785;' "$NGINX_SOURCE" && /bin/grep -q 'application/manifest+json' "$NGINX_SOURCE" \
-       && /bin/grep -q 'Content-Security-Policy' "$NGINX_SOURCE"; then
-        pass "Repo-Konfiguration enthält Port, Manifest-Typ und CSP"
+       && /bin/grep -q 'Content-Security-Policy' "$NGINX_SOURCE" && /bin/grep -q 'location = /health' "$NGINX_SOURCE"; then
+        pass "Repo-Konfiguration enthält Port, Manifest-Typ, Health und CSP"
     else
         fail "Repo-Konfiguration unvollständig"
     fi

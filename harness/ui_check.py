@@ -276,6 +276,15 @@ def run_functional(pw, base: str) -> None:
     page = ctx.new_page()
     errors: list[str] = []
     attach_error_listeners(page, errors)
+    # Leerer Zustand „Gespeichert" bietet eine nächste Aktion an
+    page.goto(base + "/#/saved", wait_until="load")
+    wait_ready(page, ".data-tools")
+    empty_link = page.locator(".empty a.btn")
+    if empty_link.count() == 1 and "Heute lesen" in empty_link.inner_text():
+        ok("Leerer Gespeichert-Zustand bietet „Heute lesen“ an")
+    else:
+        issue("Empty-State-Aktion fehlt in „Gespeichert“")
+
     page.goto(base + "/#/day/03-15", wait_until="load")
     wait_ready(page, ".day h1")
 
@@ -462,6 +471,11 @@ def run_pwa(pw, base: str) -> None:
     except Exception as exc:
         issue(f"Offline-Reload fehlgeschlagen: {exc}")
     try:
+        page.wait_for_function("() => { const b = document.getElementById('offline-banner'); return b && !b.hidden && b.textContent.includes('Offline'); }", timeout=4000)
+        ok("Offline-Banner sichtbar („Offline – gespeicherte Ausgabe“)")
+    except Exception:
+        issue("Offline-Banner nicht sichtbar")
+    try:
         page.goto(base + "/#/day/07-04", wait_until="domcontentloaded")
         wait_ready(page, ".day h1", timeout=8000)
         h = page.inner_text(".day h1")
@@ -482,6 +496,11 @@ def run_pwa(pw, base: str) -> None:
     except Exception as exc:
         issue(f"Offline-Kernfunktion fehlgeschlagen: {exc}")
     ctx.set_offline(False)
+    try:
+        page.wait_for_function("() => document.getElementById('offline-banner').hidden === true", timeout=4000)
+        ok("Offline-Banner verschwindet wieder online")
+    except Exception:
+        issue("Offline-Banner bleibt online sichtbar")
 
     if SHOTS:
         page.goto(base + "/#/", wait_until="load")
@@ -497,6 +516,34 @@ def run_pwa(pw, base: str) -> None:
     browser.close()
 
 
+def run_error_state(pw, base: str) -> None:
+    print("── Fehlerzustand & Retry ──")
+    browser = pw.chromium.launch()
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900}, locale="de-DE")
+    page = ctx.new_page()
+    page.route("**/data/entries.de.json", lambda route: route.abort())
+    page.goto(base + "/", wait_until="load")
+    try:
+        page.wait_for_selector(".load-error", timeout=8000)
+        msg = page.inner_text(".load-error .loading")
+        btn = page.locator('[data-act="retry"]')
+        if "konnte nicht geöffnet werden" in msg and btn.count() == 1 and "Erneut versuchen" in btn.inner_text():
+            ok("Fehlerzustand zeigt Klartext + „Erneut versuchen“")
+        else:
+            issue(f"Fehlerzustand unvollständig: {msg!r}")
+    except Exception as exc:
+        issue(f"Fehlerzustand nicht sichtbar: {exc}")
+    page.unroute("**/data/entries.de.json")
+    try:
+        page.locator('[data-act="retry"]').click()
+        wait_ready(page, ".day h1", timeout=8000)
+        ok("„Erneut versuchen“ lädt die Tagesansicht")
+    except Exception as exc:
+        issue(f"Retry fehlgeschlagen: {exc}")
+    ctx.close()
+    browser.close()
+
+
 def main() -> int:
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
@@ -504,6 +551,7 @@ def main() -> int:
         run_desktop(pw, BASE)
         run_mobile(pw, BASE)
         run_functional(pw, BASE)
+        run_error_state(pw, BASE)
         run_pwa(pw, BASE)
     print(f"\nErgebnis: {PASSED} Prüfungen bestanden, {len(ISSUES)} Probleme")
     for i in ISSUES:
